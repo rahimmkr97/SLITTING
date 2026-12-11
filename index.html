@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slitting Optimizer</title>
+<meta name="theme-color" content="#111315">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Slitting">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plant-floor tool, direct and exact, like a job ticket at the slitter
+   IDEA: a cross-section of the mother roll with knives dropped across it
+   PICTURE: the best layout drawn large, strips in process inks, waste hatched
+   COLOUR and TYPE: white ground, black ink, flexo CMYK as the strip colours; Barlow Condensed + Barlow
+   LAYOUT: title, live web drawing, inputs, ranked list */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101214);--ink:light-dark(#111315,#eef0f2);--mute:light-dark(#5c636b,#9aa3ad);--line:light-dark(#dfe3e7,#2a2f35);--card:light-dark(#f4f6f8,#181b1f);--c:#00a3e0;--m:#e5007e;--y:#ffd500;--k:light-dark(#2b2f33,#c9ced4);--ok:#0b8a4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(22px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;padding-bottom:0}
+h1{font-size:clamp(32px,5vw,48px)}
+.sub{color:var(--mute);margin:6px 0 0}
+.hero{padding-top:18px}
+.res{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 28px;margin-bottom:14px}
+.big{font:700 clamp(44px,8vw,76px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:.45em;font-weight:600;margin-left:4px}
+.lab{color:var(--mute);font-size:14px}
+.web{position:relative;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:var(--card)}
+.strips{display:flex;height:clamp(120px,20vw,190px)}
+.s{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:2px dashed var(--bg);color:#fff;font-family:"Barlow Condensed",sans-serif;overflow:hidden;animation:drop .35s ease-out both}
+.s b{font-size:clamp(20px,3.4vw,34px);line-height:1;white-space:nowrap}.s span{font-size:13px;opacity:.85;white-space:nowrap}
+.s.y{color:#111}
+.waste{background:repeating-linear-gradient(135deg,var(--line) 0 6px,transparent 6px 12px);color:var(--mute);display:flex;align-items:center;justify-content:center;font:600 13px Barlow;writing-mode:vertical-rl}
+.trim{background:repeating-linear-gradient(135deg,var(--mute) 0 2px,transparent 2px 6px);opacity:.6}
+.ruler{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+</style>
+<header class="band top wrap">
+  <div><h1>Slitting optimizer</h1><p class="sub">Find the cut with the least waste across the mother roll.</p></div>
+</header>
+<section class="band hero wrap" aria-live="polite">
+  <div class="res">
+    <div><div class="lab">Best layout · waste</div><div class="big" id="bw">–</div></div>
+    <div><div class="lab">Yield</div><div class="big" id="by">–</div></div>
+    <div><div class="lab">Strips across</div><div class="big" id="bn">–</div></div>
+  </div>
+  <div class="web"><div class="strips" id="draw"></div></div>
+  <div class="ruler"><span>0</span><span id="rmid"></span><span id="rmax"></span></div>
+  <p class="gives" id="gives"></p>
+</section>
+
+<style>
+.inputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;background:var(--card);border-block:1px solid var(--line)}
+@media(max-width:760px){.inputs{grid-template-columns:minmax(0,1fr)}}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input[type=number],input[type=text]{width:100%;height:46px;padding:0 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);font-variant-numeric:tabular-nums}
+input:focus{border-color:var(--c);outline:none}
+h2{font-size:28px;margin-bottom:12px}
+.wl{display:flex;flex-direction:column;gap:8px}
+.w{display:grid;grid-template-columns:14px repeat(2,minmax(0,1fr)) 44px;gap:8px;align-items:center}
+.dot{width:14px;height:14px;border-radius:3px}
+.x{height:44px;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--mute);font-size:22px}
+.x:hover{background:var(--line)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.b{min-height:44px;padding:0 16px;border-radius:6px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.b.o{background:none;color:var(--ink)}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.gives{margin:12px 0 0;font-size:15px}.gives b{font-variant-numeric:tabular-nums}
+.hd{display:grid;grid-template-columns:14px repeat(2,minmax(0,1fr)) 44px;gap:8px;font-size:13px;color:var(--mute)}
+</style>
+<section class="band inputs">
+  <div>
+    <h2>Machine</h2>
+    <div class="row">
+      <div><label for="mw">Mother roll (mm)</label><input id="mw" type="number" inputmode="numeric" value="1350"></div>
+      <div><label for="tr">Edge trim total (mm)</label><input id="tr" type="number" inputmode="numeric" value="0"></div>
+      <div><label for="mk">Max strips (0 = any)</label><input id="mk" type="number" inputmode="numeric" value="0"></div>
+      <div><label for="ml">Mother roll length (m)</label><input id="ml" type="number" inputmode="numeric" value="4000"></div>
+    </div>
+    <p class="hint">Edge trim is taken off before the strips are placed. Set max strips if your slitter has a limited number of knives.</p>
+  </div>
+  <div>
+    <h2>Order widths</h2>
+    <div class="hd"><span></span><span>Width (mm)</span><span>Meters per roll</span><span></span></div>
+    <div class="wl" id="wl"></div>
+    <div class="btns">
+      <button class="b" id="add" type="button">Add width</button>
+      <button class="b o" id="paste" type="button">Paste a list</button>
+      <button class="b o" id="reset" type="button">Reset</button>
+    </div>
+    <div id="pbox" hidden style="margin-top:10px">
+      <label for="pt">Widths separated by spaces or commas</label>
+      <input id="pt" type="text" placeholder="330 390 400 340 410">
+      <div class="btns"><button class="b" id="pok" type="button">Use these</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:4px 16px;align-items:center;padding:10px 12px;border:1.5px solid var(--line);border-radius:6px;cursor:pointer;background:var(--bg);text-align:left;width:100%}
+.it[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--ink)}
+.mini{display:flex;height:22px;border-radius:3px;overflow:hidden;background:var(--card);grid-column:1/-1}
+.mini i{display:block;border-right:2px solid var(--bg)}
+.it .t{font-weight:600;font-variant-numeric:tabular-nums}
+.it .v{text-align:right;font:700 22px "Barlow Condensed";white-space:nowrap;font-variant-numeric:tabular-nums}
+.v.z{color:var(--ok)}
+.flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.empty{padding:20px;border:1.5px dashed var(--line);border-radius:6px;color:var(--mute)}
+</style>
+<section class="band wrap">
+  <h2>All layouts, least waste first</h2>
+  <div class="flt" id="flt"></div>
+  <p class="hint">Tap a width to see only layouts that include it. Tap a layout to draw it above.</p>
+  <div class="list" id="list"></div>
+  <div class="btns"><button class="b o" id="more" type="button">Show more</button></div>
+</section>
+
+
+<style>
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>
+{
+const COLS=['var(--c)','var(--m)','var(--y)','var(--k)','#00a07a','#ff7a00','#7a4cff','#c0392b'];
+const DEF={mw:1350,tr:0,mk:0,ml:4000,ws:[330,390,400,380,340,410].map(w=>({w,q:'',l:''}))};
+let st;
+try{st=JSON.parse(localStorage.getItem('slitopt'))}catch(e){}
+if(!st||!Array.isArray(st.ws))st=structuredClone(DEF);
+if(st.ml===undefined)st.ml=4000;
+st.ws.forEach(x=>{if(x.l===undefined)x.l=''});
+const fm=n=>Math.round(n).toLocaleString('en').replace(/,/g,' ');
+let sel=0,shown=20,need=new Set(),combos=[];
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem('slitopt',JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uniq=()=>[...new Set(st.ws.map(x=>+x.w).filter(x=>x>0))].sort((a,b)=>a-b);
+const col=w=>{const i=uniq().indexOf(w);return COLS[i%COLS.length]};
+const isY=w=>col(w)==='var(--y)';
+
+function enumerate(){
+  const W=uniq(),use=(+st.mw||0)-(+st.tr||0),mk=+st.mk||0,out=[];
+  if(!W.length||use<=0)return out;
+  const cur=[];
+  (function dfs(i,sum){
+    if(cur.length)out.push({p:cur.slice(),used:sum,waste:use-sum});
+    if(out.length>200000)return;
+    if(mk&&cur.length>=mk)return;
+    for(let j=i;j<W.length;j++){if(sum+W[j]>use)break;cur.push(W[j]);dfs(j,sum+W[j]);cur.pop()}
+  })(0,0);
+  out.sort((a,b)=>a.waste-b.waste||b.p.length-a.p.length);
+  return out;
+}
+const group=p=>{const m=new Map();p.forEach(w=>m.set(w,(m.get(w)||0)+1));return[...m]};
+const label=p=>group(p).map(([w,n])=>n>1?`${n} × ${w}`:`${w}`).join(' + ');
+
+function drawWeb(c){
+  const mw=+st.mw||0,tr=+st.tr||0,d=$('draw');
+  if(!c){d.innerHTML='<div class="waste" style="flex:1;writing-mode:horizontal-tb">Add widths that fit the roll</div>';['bw','by','bn'].forEach(i=>$(i).textContent='–');return}
+  let h='';
+  if(tr>0)h+=`<div class="trim" style="width:${tr/2/mw*100}%" title="Edge trim"></div>`;
+  c.p.forEach((w,i)=>h+=`<div class="s${isY(w)?' y':''}" style="width:${w/mw*100}%;background:${col(w)};animation-delay:${i*40}ms"><b>${w}</b><span>mm</span></div>`);
+  if(c.waste>0)h+=`<div class="waste" style="width:${c.waste/mw*100}%">${c.waste>=25?c.waste+' mm':''}</div>`;
+  if(tr>0)h+=`<div class="trim" style="width:${tr/2/mw*100}%"></div>`;
+  d.innerHTML=h;
+  $('bw').innerHTML=`${c.waste}<small>mm</small>`;
+  $('by').innerHTML=`${(c.used/mw*100).toFixed(1)}<small>%</small>`;
+  $('bn').textContent=c.p.length;
+  $('rmid').textContent=Math.round(mw/2);$('rmax').textContent=mw+' mm';
+  const ml=+st.ml||0;
+  if(ml>0){
+    const parts=group(c.p).map(([w,n])=>{
+      const ln=+(st.ws.find(x=>+x.w===w&&+x.l>0)||{}).l||0;
+      const fin=ln?` = ${n*Math.floor(ml/ln)} rolls of ${fm(ln)} m`+(ml%ln?` (+${fm(ml%ln)} m left per strip)`:''):'';
+      return `<b>${n} × ${w} mm × ${fm(ml)} m</b>${fin}`});
+    $('gives').innerHTML=`One mother roll gives: ${parts.join(' · ')}`;
+  }else $('gives').textContent='';
+}
+
+function renderInputs(){
+  $('wl').innerHTML=st.ws.map((x,i)=>`<div class="w"><span class="dot" style="background:${+x.w>0?col(+x.w):'var(--line)'}"></span>
+  <input type="number" inputmode="numeric" aria-label="Width ${i+1} in mm" data-i="${i}" data-k="w" value="${esc(x.w)}">
+  <input type="number" inputmode="numeric" aria-label="Meters per roll for width ${i+1}" data-i="${i}" data-k="l" value="${esc(x.l)}" placeholder="m">
+  <button class="x" type="button" data-del="${i}" aria-label="Remove width">×</button></div>`).join('');
+}
+function renderList(){
+  const W=uniq();
+  $('flt').innerHTML=W.map(w=>`<button class="chip" type="button" data-f="${w}" aria-pressed="${need.has(w)}">${w}</button>`).join('');
+  const f=combos.filter(c=>[...need].every(w=>c.p.includes(w)));
+  if(!f.length){$('list').innerHTML='<div class="empty">No layout fits. Check that the widths are smaller than the usable roll width.</div>';$('more').hidden=true;drawWeb(null);return}
+  if(sel>=f.length)sel=0;
+  const mw=+st.mw;
+  $('list').innerHTML=f.slice(0,shown).map((c,i)=>`<button class="it" type="button" data-s="${i}" aria-pressed="${i===sel}">
+    <span class="t">${label(c.p)} <span class="lab">= ${c.used} mm</span></span>
+    <span class="v${c.waste===0?' z':''}">${c.waste} mm</span>
+    <span class="mini">${c.p.map(w=>`<i style="width:${w/mw*100}%;background:${col(w)}"></i>`).join('')}</span></button>`).join('');
+  $('more').hidden=f.length<=shown;
+  drawWeb(f[sel]);
+  window._f=f;
+}
+
+function run(){combos=enumerate();renderList();save()}
+function syncTop(){$('mw').value=st.mw;$('tr').value=st.tr;$('mk').value=st.mk;$('ml').value=st.ml}
+
+$('ml').addEventListener('input',e=>{st.ml=+e.target.value||0;renderList();save()});
+['mw','tr','mk'].forEach(k=>$(k).addEventListener('input',e=>{st[k]=e.target.value===''?0:+e.target.value;sel=0;run()}));
+$('wl').addEventListener('input',e=>{const t=e.target;if(!t.dataset.k)return;st.ws[+t.dataset.i][t.dataset.k]=t.value;sel=0;
+  if(t.dataset.k==='w'){need.clear();combos=enumerate();renderList();
+    document.querySelectorAll('#wl .dot').forEach((d,i)=>d.style.background=+st.ws[i].w>0?col(+st.ws[i].w):'var(--line)')}
+  if(t.dataset.k==='l')renderList();save()});
+$('wl').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;st.ws.splice(+d.dataset.del,1);need.clear();renderInputs();run()});
+$('add').addEventListener('click',()=>{st.ws.push({w:'',q:'',l:''});renderInputs();const ins=$('wl').querySelectorAll('input[data-k=w]');ins[ins.length-1].focus();save()});
+$('paste').addEventListener('click',()=>{$('pbox').hidden=!$('pbox').hidden;if(!$('pbox').hidden)$('pt').focus()});
+$('pok').addEventListener('click',()=>{const v=($('pt').value.match(/\d+(\.\d+)?/g)||[]).map(Number).filter(x=>x>0);if(!v.length)return;st.ws=v.map(w=>({w,q:'',l:''}));need.clear();$('pbox').hidden=true;$('pt').value='';renderInputs();run()});
+$('reset').addEventListener('click',()=>{st=structuredClone(DEF);need.clear();sel=0;syncTop();renderInputs();run()});
+$('flt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const w=+b.dataset.f;need.has(w)?need.delete(w):need.add(w);sel=0;shown=20;renderList()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;sel=+b.dataset.s;renderList();window.scrollTo({top:0,behavior:'smooth'})});
+$('more').addEventListener('click',()=>{shown+=20;renderList()});
+
+syncTop();renderInputs();run();
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>
